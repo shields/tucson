@@ -51,8 +51,8 @@ reference project uses a different setting. Preserve existing license and
 authorship information when adopting shared files.
 
 Apply the general prose and Markdown conventions to project documentation,
-including sentence-case headings, the prescribed typography, Prettier with
-`proseWrap: "always"`, and Mermaid diagrams. Reference the canonical guides
+including sentence-case headings, the prescribed typography, `bun fmt` with
+`proseWrap = "always"`, and Mermaid diagrams. Reference the canonical guides
 instead of duplicating their full contents here.
 
 ## Scope and completion criteria
@@ -496,7 +496,7 @@ instructions and the
 [right-answers TypeScript guide](https://github.com/shields/right-answers/blob/main/typescript.md).
 Use Bun with `bun.lock` for packages and tests, strict type-checking-only
 TypeScript, the shared ESLint/TypeScript configuration as the baseline, and
-Prettier. Enable Bun coverage collection and its 100% line, function, and
+`bun fmt`. Enable Bun coverage collection and its 100% line, function, and
 statement thresholds. Use pino for any new service logging. Resolve any
 differences with Hoboken’s current setup during its implementation phase.
 
@@ -639,10 +639,10 @@ use ty, pytest, and coverage for the other Python checks.
 Make is the standard entry point: provide `make build`, `make run`, `make fmt`,
 `make lint`, `make test`, and `make integration`, plus a container image target.
 Formatting and linting cover code and non-code files, including Markdown, JSON,
-YAML, and TOML. Use Prettier with `prettier-plugin-toml`; manage
-JavaScript-based tooling through Bun and `bun.lock`. Configure Lefthook with one
-pre-commit command, `make lint`, so hooks and CI run the same checks. Keep plain
-imperative commit messages and respect hooks.
+YAML, and TOML. Use `bun fmt`; manage JavaScript-based tooling through Bun and
+`bun.lock`. Configure Lefthook with one pre-commit command, `make lint`, so
+hooks and CI run the same checks. Keep plain imperative commit messages and
+respect hooks.
 
 Follow the [CI guide](https://github.com/shields/right-answers/blob/main/ci.md):
 
