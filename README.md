@@ -25,6 +25,17 @@ Development requires Python 3.15, uv, Bun, and Lefthook. Install locked
 dependencies with `make setup`; format with `make fmt`, check with `make lint`,
 and run the coverage gate with `make test`.
 
+`package.json` pins Bun as its platform builds. `make setup`, `make fmt`,
+`make lint` and `make test` run `bun install`, which installs the one for this
+machine when it is missing or is not that version and changes nothing when the
+install is current. They then run it, because `bun fmt` takes its results from
+the Bun version. The version comes from this platform's `@oven/bun-*` entry in
+`package.json`. Make first checks that `packageManager` equals that version and
+that this platform has an entry, and installs nothing otherwise. A build that is
+not current is replaced by a Bun from outside `node_modules`. A build whose
+binary does not run is reported with how to fix it (remove its `package.json`
+and run make again), not repaired. CI and local runs therefore agree.
+
 Use the [setup guide](docs/setup.md) for credential storage, configuration
 validation, and read-only inspection. `make integration` runs the
 [real-library TCP and MQTT qualification](docs/adapter-qualification.md). The

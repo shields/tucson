@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-BUN_FMT = bun fmt --no-config --no-error-on-unmatched-pattern
+.DEFAULT_GOAL := setup
+
+BUN_FMT = $(BUN) fmt --no-config --no-error-on-unmatched-pattern
 DOCS = "**/*.md" "**/*.json" "**/*.json5" "**/*.yaml" "**/*.yml" "**/*.toml" "**/*.html"
 TEST_BROKER_REVISION = 99fa50f30e325609394c324c8ff71cfbbe95d8ab
 TEST_BROKER_SOURCE = .build/mosquitto-source
@@ -34,12 +36,36 @@ CRANE_SHA256_x86_64 = 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9e
 CRANE_ARCH = $(shell uname -m | sed 's/aarch64/arm64/')
 export REVISION
 
+# package.json pins Bun as its platform builds. Recipes run this machine's as
+# $(BUN) because GNU Make 3.81, which macOS ships, finds a recipe's command on
+# the PATH it started with; the scripts that recipes run get the exported PATH.
+BUN_BUILD := bun-$(shell uname -sm | LC_ALL=C tr 'A-Z ' 'a-z-' | sed 's/arm64/aarch64/; s/x86_64/x64/')
+BUN := $(CURDIR)/node_modules/@oven/$(BUN_BUILD)/bin/bun
+BUN_VERSION := $(or $(shell sed -n 's/.*"@oven\/$(BUN_BUILD)":[[:space:]]*"\([^"]*\)".*/\1/p' package.json),none)
+export PATH := $(dir $(BUN)):$(PATH)
+
+# Every target that runs Bun depends on bun-install, which runs on every make:
+# bun install finds what is out of date and changes nothing otherwise. bun.lock
+# is a prerequisite because, with no lockfile, bun install --frozen-lockfile
+# installs whatever it resolves and succeeds. CI bootstraps from packageManager,
+# so it must equal the pinned version. The install runs the pinned build when it
+# is current and otherwise a Bun from outside node_modules, since the build it
+# replaces may be broken or too old to read bun.lock. Its report goes to stderr
+# so that stdout carries only the output of the targets that depend on it. bun
+# install only warns when a download fails and keeps an older build, so the
+# version is checked afterwards. The recipe deletes nothing in node_modules,
+# since another make's install may be writing the build.
+.PHONY: bun-install
+bun-install: bun.lock
+	@grep -q '"packageManager":[[:space:]]*"bun@$(BUN_VERSION)"' package.json || { echo "package.json must pin @oven/$(BUN_BUILD) and set packageManager to bun@ that version." >&2; exit 1; }
+	@if test "$$($(BUN) --version 2>/dev/null)" = "$(BUN_VERSION)"; then $(BUN) install --frozen-lockfile >&2; else PATH='$(subst ','\'',$(subst $(dir $(BUN)):,,$(PATH)))' bun install --frozen-lockfile >&2; fi
+	@test "$$($(BUN) --version 2>/dev/null)" = "$(BUN_VERSION)" || { echo "bun install did not install Bun $(BUN_VERSION) at $(BUN). Remove node_modules/@oven/$(BUN_BUILD)/package.json and run make again; if that fails, run bun pm cache rm first." >&2; exit 1; }
+
 .PHONY: setup build run fmt lint test integration homekit test-broker test-broker-deps image test-image image-export release-tools release
 
-setup:
+setup: bun-install
 	uv sync --frozen
-	bun install --frozen-lockfile
-	bunx --no-install lefthook install
+	$(BUN) x --no-install lefthook install
 
 build:
 	uv build
@@ -47,19 +73,19 @@ build:
 run:
 	uv run --frozen tuya-mqtt run --config config.json
 
-fmt:
+fmt: bun-install
 	uv run --frozen ruff check --fix .
 	uv run --frozen ruff format .
 	$(BUN_FMT) $(DOCS)
 
-lint: actions-lock-verify-local
+lint: bun-install actions-lock-verify-local
 	uv run --frozen ruff format --check .
 	uv run --frozen ruff check .
 	uv run --frozen ty check src
 	$(BUN_FMT) --check $(DOCS)
 	uv run --frozen zizmor --offline --persona pedantic --strict-collection .
 
-test:
+test: bun-install
 	PATH="$(TEST_PATH)" uv run --frozen pytest --cov --cov-branch --cov-report=term-missing
 
 integration:

@@ -50,16 +50,6 @@
       customType: "regex",
       managerFilePatterns: ["/^\\.github/workflows/.*\\.ya?ml$/"],
       matchStrings: [
-        'bun-version: "(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"',
-      ],
-      depNameTemplate: "oven-sh/bun",
-      datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^bun-v(?<version>.*)$",
-    },
-    {
-      customType: "regex",
-      managerFilePatterns: ["/^\\.github/workflows/.*\\.ya?ml$/"],
-      matchStrings: [
         'uses: zizmorcore/zizmor-action@[^\\r\\n]+\\s+with:[\\s\\S]*?version: "(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"',
       ],
       depNameTemplate: "zizmorcore/zizmor",

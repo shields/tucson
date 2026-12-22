@@ -138,7 +138,6 @@ console.log(JSON.stringify({config, matches}));
     assert {name: len(versions) for name, versions in data["matches"].items()} == {
         "python": 1,
         "astral-sh/uv": 2,
-        "oven-sh/bun": 1,
         "zizmorcore/zizmor": 1,
         "moby/buildkit": 1,
     }
