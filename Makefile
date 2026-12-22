@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-PRETTIER = bunx --no-install prettier --no-error-on-unmatched-pattern
+BUN_FMT = bun fmt --no-error-on-unmatched-pattern
 DOCS = "**/*.md" "**/*.json" "**/*.json5" "**/*.yaml" "**/*.yml" "**/*.toml" "**/*.html"
 TEST_BROKER_REVISION = 99fa50f30e325609394c324c8ff71cfbbe95d8ab
 TEST_BROKER_SOURCE = .build/mosquitto-source
@@ -50,13 +50,13 @@ run:
 fmt:
 	uv run --frozen ruff check --fix .
 	uv run --frozen ruff format .
-	$(PRETTIER) --write $(DOCS)
+	$(BUN_FMT) $(DOCS)
 
 lint: actions-lock-verify-local
 	uv run --frozen ruff format --check .
 	uv run --frozen ruff check .
 	uv run --frozen ty check src
-	$(PRETTIER) --check $(DOCS)
+	$(BUN_FMT) --check $(DOCS)
 	uv run --frozen zizmor --offline --persona pedantic --strict-collection .
 
 test:
