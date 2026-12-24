@@ -36,7 +36,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.10"
+          version: "0.14.0"
       - uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version-file: package.json
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.10"
+          version: "0.14.0"
       - uses: docker/setup-buildx-action@v4.4.1
         with:
           cache-binary: false
