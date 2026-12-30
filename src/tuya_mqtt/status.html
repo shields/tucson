@@ -23,15 +23,43 @@ limitations under the License.
     <title>Tucson status</title>
     <style>
       :root {
-        color-scheme: light;
+        color-scheme: light dark;
+        --page: #eef2f5;
+        --panel: #fff;
+        --ink: #182f43;
+        --muted: #4c6275;
+        --line: #dbe3e9;
+        --accent: #1269a2;
+        --ok: #11623f;
+        --warn: #874800;
+        --bad: #ac2330;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #0c141c;
+          --panel: #16222d;
+          --ink: #e1ebf3;
+          --muted: #adbfce;
+          --line: #334555;
+          --accent: #78c7ff;
+          --ok: #7adeb5;
+          --warn: #ffd58e;
+          --bad: #ff928e;
+        }
+      }
+      body {
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      :root {
         font-family: system-ui, sans-serif;
       }
       body {
         margin: 0 auto;
         padding: 1rem;
         max-width: 800px;
-        background: #f5f5f5;
-        color: #333;
+        background: var(--page);
+        color: var(--ink);
       }
       header,
       .summary {
@@ -50,21 +78,21 @@ limitations under the License.
       }
       nav,
       .muted {
-        color: #888;
+        color: var(--muted);
       }
       a {
         color: inherit;
       }
       .ok {
-        color: #2a2;
+        color: var(--ok);
       }
       .bad {
-        color: #c22;
+        color: var(--bad);
         font-weight: bold;
       }
       section,
       .status {
-        background: #fff;
+        background: var(--panel);
         border-radius: 8px;
         padding: 1rem;
         margin-bottom: 1rem;
@@ -94,7 +122,7 @@ limitations under the License.
       td {
         padding: 0.15rem 0.5rem;
         text-align: left;
-        border-bottom: 1px solid #eee;
+        border-bottom: 1px solid var(--line);
         white-space: pre-line;
         overflow-wrap: anywhere;
       }
@@ -106,7 +134,7 @@ limitations under the License.
       }
       th,
       dt {
-        color: #999;
+        color: var(--muted);
       }
       dl {
         display: grid;
@@ -133,6 +161,51 @@ limitations under the License.
         dd {
           margin-bottom: 0.5rem;
         }
+      }
+
+      .attention {
+        border-left: 4px solid;
+        color: var(--warn);
+      }
+      summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        margin-top: 0.75rem;
+        padding-top: 0.6rem;
+      }
+      .track {
+        position: relative;
+        height: 0.35rem;
+        margin: 0.45rem 0 0.7rem;
+        background: var(--line);
+      }
+      .fill {
+        height: 100%;
+        background: var(--accent);
+      }
+      .mark {
+        position: absolute;
+        top: -0.25rem;
+        height: 0.85rem;
+        width: 3px;
+        transform: translateX(-50%);
+        background: var(--ink);
+        box-shadow: 0 0 0 1px var(--panel);
+      }
+      .request {
+        font-weight: 600;
+        color: var(--accent);
+      }
+      #stream.bad {
+        position: sticky;
+        top: 0;
+        background: var(--panel);
+        padding: 0.75rem;
+        z-index: 1;
       }
     </style>
   </head>
@@ -202,7 +275,92 @@ limitations under the License.
         }
         return result;
       }
+      function duration(seconds) {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        return (
+          [
+            hours && hours + "h",
+            minutes && minutes + "m",
+            seconds % 60 && (seconds % 60) + "s",
+          ]
+            .filter(Boolean)
+            .join(" ") || "0s"
+        );
+      }
+      function gauge(panel, caption, reading, total, target) {
+        panel.append(node("div", caption));
+        if (reading == null || !total) return;
+        const bar = node("div", undefined, "track");
+        const fill = node("div", undefined, "fill");
+        fill.style.width = Math.min(100, (reading * 100) / total) + "%";
+        bar.append(fill);
+        if (target != null) {
+          const mark = node("div", undefined, "mark");
+          mark.style.left = (target * 100) / total + "%";
+          bar.append(mark);
+        }
+        panel.append(bar);
+      }
+      function readout(endpoint, pending) {
+        const panel = node("div");
+        const { zone, reported: s } = endpoint;
+        const request = pending?.zone === zone ? pending.requested : null;
+        if (zone !== null) panel.append(node("h3", zone));
+        if ("current_position" in s) {
+          const percent = (n) => (n === null ? "Unknown" : n + "%");
+          gauge(
+            panel,
+            `Position ${percent(s.current_position)} · Target ${percent(s.target_position)}`,
+            s.current_position,
+            100,
+            s.target_position,
+          );
+          panel.append(node("div", "Motion · " + value(s.motion), "muted"));
+        } else {
+          const level =
+            s.heat_level === null ? "Unknown" : s.heat_level + "/10";
+          gauge(
+            panel,
+            `Power ${value(s.power)} · Level ${level}`,
+            s.heat_level,
+            10,
+            request?.heat_level,
+          );
+          if (s.preheat)
+            panel.append(
+              node(
+                "div",
+                s.preheat_remaining_seconds == null
+                  ? "Preheating"
+                  : duration(s.preheat_remaining_seconds) + " of preheat left",
+              ),
+            );
+          if (s.power && s.remaining_seconds != null)
+            gauge(
+              panel,
+              duration(s.remaining_seconds) + " to auto-off",
+              s.remaining_seconds,
+              s.auto_off_seconds,
+            );
+        }
+        if (request) {
+          const changes = Object.entries(request).map(
+            ([key, v]) =>
+              `${fields[key] ?? key} ${value(v)}${key === "target_position" ? "%" : key.endsWith("seconds") ? " s" : ""}`,
+          );
+          panel.append(
+            node("div", "Pending · " + changes.join(" · "), "request"),
+          );
+        }
+        return panel;
+      }
       function render(data) {
+        const focused = document.activeElement?.id;
+        const issues = node("section", undefined, "attention");
+        issues.append(node("h2", "Needs attention"));
+        const faults = node("ul");
+        issues.append(faults);
         const summary = node("div", undefined, "summary");
         summary.append(
           node(
@@ -239,10 +397,31 @@ limitations under the License.
           ]),
         );
         const nodes = [status];
-        for (const controller of data.controllers) {
+        for (const [index, controller] of data.controllers.entries()) {
           const section = node("section");
+          section.id = "controller-" + index;
+          const diagnostics = node("details");
+          diagnostics.id = "details-" + index;
+          diagnostics.open =
+            document.getElementById(diagnostics.id)?.open ?? false;
+          const toggle = node("summary", "Controller and raw readings");
+          toggle.id = "toggle-" + index;
+          const problems = controller.available ? [] : ["Unavailable"];
+          const statusText = controller.available
+            ? "Available"
+            : "Unavailable · Last report";
           section.append(
             node("h2", controller.name),
+            node(
+              "div",
+              statusText +
+                " · Full status age " +
+                seconds(controller.last_full_status_age_seconds),
+              controller.available ? "muted" : "bad",
+            ),
+          );
+          diagnostics.append(
+            toggle,
             details([
               [
                 "Connection",
@@ -271,31 +450,44 @@ limitations under the License.
           );
           const endpoints = node("div", undefined, "endpoints");
           for (const endpoint of controller.endpoints) {
-            const panel = node("div");
-            if (endpoint.zone !== null) panel.append(node("h3", endpoint.zone));
-            panel.append(table(endpoint.reported));
-            if (endpoint.invalid_fields.length)
-              panel.append(
-                node(
-                  "p",
-                  `Compatibility errors: ${endpoint.invalid_fields.join(", ")}`,
-                  "bad",
-                ),
+            const { zone, reported, invalid_fields } = endpoint;
+            if (reported.fault_code)
+              problems.push(prefix(zone) + "Fault bits " + reported.fault_code);
+            if (invalid_fields.length)
+              problems.push(
+                prefix(zone) +
+                  "Compatibility errors: " +
+                  invalid_fields.join(", "),
               );
-            endpoints.append(panel);
+            endpoints.append(readout(endpoint, controller.pending));
+            if (zone !== null) diagnostics.append(node("strong", zone));
+            diagnostics.append(table(reported));
           }
-          section.append(endpoints);
+          if (problems.length) {
+            const entry = node("li");
+            const link = node("a", controller.name);
+            link.id = "issue-" + index;
+            link.href = "#" + section.id;
+            entry.append(link, node("span", " · " + problems.join(" · ")));
+            faults.append(entry);
+          }
+          section.append(endpoints, diagnostics);
           nodes.push(section);
         }
+        if (faults.children.length) nodes.unshift(issues);
         content.replaceChildren(...nodes);
+        if (focused)
+          document.getElementById(focused)?.focus({ preventScroll: true });
       }
       const events = new EventSource("/events");
       events.onmessage = (event) => {
         render(JSON.parse(event.data));
+        stream.className = "muted";
         stream.textContent =
           "Status stream connected. Countdown values change only when reported by the controller.";
       };
       events.onerror = () => {
+        stream.className = "bad";
         stream.textContent =
           "Status stream unavailable. Displayed values may be stale; reconnecting…";
       };
