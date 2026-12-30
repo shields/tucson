@@ -186,6 +186,13 @@ routes are read-only:
 | `/`        | Live controller and endpoint state, freshness ages, pending requests, errors, and software versions.                                                                                |
 | `/events`  | JSON status snapshots over Server-Sent Events, including previous snapshots for diagnostics.                                                                                        |
 
+**Needs attention** links to unavailable controllers, reported faults and
+incompatible fields. Bars show reported heat levels and curtain positions. A
+mark shows the pending heat level or the curtain’s reported target. **Pending**
+lists requested values for the affected endpoint. An auto-off bar shows the
+fraction remaining at the last report when the duration is known. Expand a
+controller for the raw readings and request deadlines.
+
 The status stream admits at most 16 clients. Each keeps only its latest queued
 snapshot; superseded diagnostics are replaced. Writes, including stream
 termination, are bounded to two seconds. Idle connections receive a comment

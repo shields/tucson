@@ -160,6 +160,12 @@ async def test_status_page_renders_profile_fields(
             ],
         }
     )
+    bedding["pending"] = {
+        "request_id": "preheat",
+        "zone": "side_a",
+        "requested": {"heat_level": 8},
+        "deadline_seconds": 2,
+    }
     page = files("tuya_mqtt").joinpath("status.html").read_text()
     script = re.search(r"<script>(.*?)</script>", page, re.DOTALL)
     assert script is not None
@@ -175,7 +181,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 const { script, snapshot } = JSON.parse(readFileSync(0, "utf8"));
 class Element {
-    constructor(tag) { this.tag = tag; this.children = []; }
+    constructor(tag) { this.tag = tag; this.children = []; this.style = {}; }
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     set textContent(text) { this.text = String(text); }
@@ -190,18 +196,20 @@ runInNewContext(script, {
     },
     EventSource: class { constructor() { events = this; } },
 });
-const tables = [], headings = [], details = [];
+const tables = [], headings = [], details = [], levels = [], requests = [];
 function collect(element) {
     if (element.tag === "table") {
         tables.push(element.children.map(row => row.children.map(cell => cell.text)));
     }
+    if (element.className === "fill") levels.push(element.style.width);
+    if (element.className === "request") requests.push(element.text);
     if (element.tag === "h3") headings.push(element.text);
     if (element.tag === "dd") details.push(element.text);
     for (const child of element.children) collect(child);
 }
 events.onmessage({ data: JSON.stringify(snapshot) });
 collect(content);
-process.stdout.write(JSON.stringify({ tables, headings, details }));
+process.stdout.write(JSON.stringify({ tables, headings, details, levels, requests }));
 """,
         ],
         input=json.dumps({"script": script[1], "snapshot": data}),
@@ -211,6 +219,11 @@ process.stdout.write(JSON.stringify({ tables, headings, details }));
         timeout=5,
     )
     rendered = json.loads(result.stdout)
+    assert rendered["levels"] == ["40%", "40%", "40%"]
+    assert rendered["requests"] == [
+        "Pending · Heat level 8",
+        "Pending · Target position 80%",
+    ]
     tables = rendered["tables"]
     assert rendered["headings"] == ["side_a", "side_b"]
     assert "pending-request (2.0\u202fs until deadline)" in rendered["details"]
